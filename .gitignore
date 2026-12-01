@@ -1,0 +1,9 @@
+﻿.venv/
+venv/
+.cache/
+.matplotlib-cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+streamlit.out.log
+streamlit.err.log

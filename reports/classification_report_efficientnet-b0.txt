@@ -1,0 +1,12 @@
+Classification Report for EfficientNet-B0
+============================================================
+              precision    recall  f1-score   support
+
+        acne     0.9545    0.9692    0.9618        65
+      eczema     0.8824    0.8333    0.8571       108
+      normal     0.9846    0.9697    0.9771        66
+   psoriasis     0.7976    0.8590    0.8272        78
+
+    accuracy                         0.8959       317
+   macro avg     0.9048    0.9078    0.9058       317
+weighted avg     0.8976    0.8959    0.8962       317

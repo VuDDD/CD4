@@ -1,0 +1,12 @@
+Classification Report for ResNet18
+============================================================
+              precision    recall  f1-score   support
+
+        acne     0.7778    0.8615    0.8175        65
+      eczema     0.7788    0.7500    0.7642       108
+      normal     0.9848    0.9848    0.9848        66
+   psoriasis     0.7200    0.6923    0.7059        78
+
+    accuracy                         0.8076       317
+   macro avg     0.8154    0.8222    0.8181       317
+weighted avg     0.8070    0.8076    0.8067       317
