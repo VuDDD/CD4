@@ -1,0 +1,19 @@
+# Existing Streamlit classifier
+streamlit>=1.32,<2
+torch>=2.2
+torchvision>=0.17
+pytorch-grad-cam>=1.5
+Pillow>=10.0
+pandas>=2.1
+numpy>=1.26
+
+# Shared AI and data utilities for the platform
+opencv-python-headless>=4.9
+scikit-learn>=1.4
+albumentations>=1.4
+timm>=0.9
+matplotlib>=3.8
+python-dotenv>=1.0
+
+# Development
+pytest>=8.0
