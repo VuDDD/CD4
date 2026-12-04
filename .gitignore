@@ -1,9 +1,39 @@
-﻿.venv/
-venv/
-.cache/
-.matplotlib-cache/
+# Python
 __pycache__/
 *.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Environment and secrets
+.env
+
+# Datasets and model weights
+*.zip
+*.tar.gz
+my_dataset/
+data/HAM10000/
+data/ISIC/
+!data/*.csv
+*.pth
+ai/checkpoints/*.pt
+!ai/checkpoints/.gitkeep
+
+# Node / frontend
+node_modules/
+frontend/dist/
+
+# Local database, storage, generated reports
+*.db
+*.sqlite3
+backend_storage/
+reports/generated/*.pdf
+reports/generated/*.xlsx
+!reports/generated/.gitkeep
+
+# IDE and OS
+.vscode/
+.idea/
 .DS_Store
-streamlit.out.log
-streamlit.err.log
+Thumbs.db
