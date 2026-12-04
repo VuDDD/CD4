@@ -1,0 +1,63 @@
+{
+  "_note": "Thông tin tham khảo, quản lý tách khỏi mô hình AI. Không phải chẩn đoán hay đơn thuốc. Cần bác sĩ da liễu rà soát nội dung trước khi dùng thực tế.",
+  "disclaimer": "Kết quả do AI tạo ra chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ. Hãy đến cơ sở y tế/bác sĩ da liễu để được thăm khám và tư vấn điều trị.",
+  "uncertain_message": "Mô hình không đủ chắc chắn về ảnh này. Hãy chụp lại ảnh rõ hơn (đủ sáng, lấy nét, thấy rõ vùng da) hoặc đến gặp bác sĩ để được đánh giá trực tiếp.",
+  "classes": {
+    "acne": {
+      "display_name_vi": "Mụn trứng cá",
+      "summary": "Tình trạng viêm nang lông - tuyến bã, thường gặp ở mặt, ngực, lưng.",
+      "care_tips": [
+        "Rửa mặt dịu nhẹ 2 lần mỗi ngày bằng sản phẩm không gây kích ứng.",
+        "Tránh nặn mụn và tránh sản phẩm dễ gây bít tắc lỗ chân lông.",
+        "Hỏi bác sĩ hoặc dược sĩ trước khi dùng thuốc hay hoạt chất trị mụn."
+      ],
+      "see_doctor_when": [
+        "Mụn nang, mụn sưng đau nhiều hoặc có xu hướng để lại sẹo.",
+        "Không cải thiện sau vài tuần chăm sóc cơ bản."
+      ],
+      "legacy_risk_label": "Trung bình"
+    },
+    "eczema": {
+      "display_name_vi": "Viêm da cơ địa",
+      "summary": "Tình trạng viêm da mạn tính, thường gây khô, ngứa và đỏ da.",
+      "care_tips": [
+        "Dưỡng ẩm thường xuyên.",
+        "Tránh xà phòng mạnh và các tác nhân gây kích ứng đã biết.",
+        "Hạn chế gãi vùng da tổn thương để tránh trầy xước, nhiễm trùng."
+      ],
+      "see_doctor_when": [
+        "Da đỏ, ngứa nhiều, lan rộng hoặc ảnh hưởng giấc ngủ.",
+        "Có dấu hiệu nhiễm trùng như chảy dịch, đóng mày vàng, đau, sốt."
+      ],
+      "legacy_risk_label": "Cao"
+    },
+    "normal": {
+      "display_name_vi": "Da bình thường",
+      "summary": "Mô hình không nhận thấy dấu hiệu của các nhóm bệnh da trong phạm vi huấn luyện (acne, eczema, psoriasis).",
+      "care_tips": [
+        "Duy trì chăm sóc da cơ bản và dùng chống nắng.",
+        "Theo dõi nếu xuất hiện thay đổi bất thường trên da."
+      ],
+      "see_doctor_when": [
+        "Có tổn thương mới, thay đổi kích thước/màu sắc, chảy máu hoặc không lành.",
+        "Lưu ý: mô hình chỉ phân biệt 4 nhóm; 'normal' không loại trừ các bệnh da khác."
+      ],
+      "legacy_risk_label": "Thấp"
+    },
+    "psoriasis": {
+      "display_name_vi": "Vảy nến",
+      "summary": "Bệnh da viêm mạn tính, thường có mảng đỏ phủ vảy.",
+      "care_tips": [
+        "Dưỡng ẩm da đều đặn.",
+        "Tránh làm tổn thương da và hạn chế căng thẳng kéo dài.",
+        "Không tự ý dùng thuốc mạnh khi chưa có chỉ định của bác sĩ."
+      ],
+      "see_doctor_when": [
+        "Nên khám chuyên khoa da liễu để được chẩn đoán và theo dõi.",
+        "Mảng da lan nhanh, đau khớp, hoặc ảnh hưởng sinh hoạt."
+      ],
+      "legacy_risk_label": "Cao"
+    }
+  },
+  "legacy_risk_label_note": "Nhãn mức rủi ro lấy nguyên từ app.py gốc của CD4, chưa có căn cứ lâm sàng. Không dùng làm kết luận nguy cơ."
+}

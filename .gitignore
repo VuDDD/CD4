@@ -23,6 +23,7 @@ ai/checkpoints/*.pt
 # Node / frontend
 node_modules/
 frontend/dist/
+frontend/tsconfig.tsbuildinfo
 
 # Local database, storage, generated reports
 *.db

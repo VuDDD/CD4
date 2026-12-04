@@ -1,50 +1,103 @@
-from pathlib import Path
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy.orm import Session, joinedload
-from backend.app.core.deps import get_current_user
-from backend.app.core import config
-from backend.app.database.session import get_db
-from backend.app.models import Analysis, Patient, User
-from backend.app.schemas.common import AnalysisCreate, AnalysisDetailOut, AnalysisOut, DiagnosisOut
-from backend.app.services.inference_pipeline import run_analysis
+from datetime import date
 
-router = APIRouter(prefix="/analysis", tags=["analysis"], dependencies=[Depends(get_current_user)])
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
+from backend.app.api.deps import get_current_user, get_db, get_inference, get_settings, get_storage
+from backend.app.core.config import Settings
+from backend.app.core.errors import NotFoundError
+from backend.app.models import User
+from backend.app.schemas.analysis import AnalysisOut, AnalysisPage, PredictRequest
+from backend.app.services import analysis_service, patient_service
+from backend.app.services.ai_adapter import InferenceService
+from backend.app.services.storage import LocalStorage, read_limited, validate_image_upload
 
-@router.post("/predict", response_model=AnalysisOut, status_code=202)
-def predict(payload: AnalysisCreate, background_tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    patient = db.get(Patient, int(payload.patient_id))
-    if not patient: raise HTTPException(status_code=404, detail="Patient not found")
-    path = Path(payload.image_path).resolve()
-    upload_root = (config.STORAGE_DIR / "uploads").resolve()
-    if not path.is_file() or (path != upload_root and upload_root not in path.parents):
-        raise HTTPException(status_code=422, detail="image_path must refer to an uploaded image")
-    row = Analysis(patient_id=int(patient.id), user_id=int(user.id), task_type=payload.task_type, model_name="pending", analysis_status="queued", original_image_url=str(path), doctor_notes=payload.doctor_notes)
-    db.add(row); db.commit(); db.refresh(row)
-    background_tasks.add_task(run_analysis, int(row.id), str(path))
-    return row
+router = APIRouter(prefix="/api/analysis", tags=["analysis"])
+
+_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png"}
+_PRIVATE_HEADERS = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 
 
-@router.get("", response_model=list[AnalysisOut])
-def list_analysis(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    return db.query(Analysis).options(joinedload(Analysis.patient)).order_by(Analysis.id.desc()).offset(skip).limit(min(limit, 500)).all()
+@router.post("/upload", response_model=AnalysisOut, status_code=status.HTTP_201_CREATED)
+def upload_image(
+    patient_id: int = Form(...),
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    storage: LocalStorage = Depends(get_storage),
+) -> AnalysisOut:
+    patient = patient_service.get_patient(db, user, patient_id)
+    data = read_limited(file.file, settings.max_upload_bytes)
+    validated = validate_image_upload(file.filename, file.content_type, data, settings)
+    analysis = analysis_service.create_pending_analysis(db, user, patient, storage, data, validated)
+    return AnalysisOut.model_validate(analysis_service.get_analysis_by_id(db, analysis.id))
 
 
-@router.get("/{analysis_id}", response_model=AnalysisDetailOut)
-def get_analysis(analysis_id: int, db: Session = Depends(get_db)):
-    row = db.query(Analysis).options(joinedload(Analysis.patient), joinedload(Analysis.diagnoses)).filter(Analysis.id == analysis_id).first()
-    if not row: raise HTTPException(status_code=404, detail="Analysis not found")
-    return row
+@router.post("/predict", response_model=AnalysisOut)
+def predict(
+    body: PredictRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    storage: LocalStorage = Depends(get_storage),
+    inference: InferenceService = Depends(get_inference),
+) -> AnalysisOut:
+    analysis = analysis_service.get_analysis(db, user, body.analysis_id)
+    updated = analysis_service.run_prediction(
+        db, analysis, storage, inference, body.model_name, body.explain, body.target_class
+    )
+    return AnalysisOut.model_validate(updated)
 
 
-@router.get("/{analysis_id}/status")
-def analysis_status(analysis_id: int, db: Session = Depends(get_db)):
-    row = db.get(Analysis, analysis_id)
-    if not row: raise HTTPException(status_code=404, detail="Analysis not found")
-    return {"id": int(row.id), "status": row.analysis_status, "predicted_label": row.predicted_label}
+@router.get("/history", response_model=AnalysisPage)
+def history(
+    patient_id: int | None = None,
+    predicted_class: str | None = Query(None, max_length=64),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AnalysisPage:
+    items, total = analysis_service.list_history(
+        db, user, page, page_size, patient_id, predicted_class, date_from, date_to
+    )
+    return AnalysisPage(items=[AnalysisOut.model_validate(a) for a in items], total=total, page=page, page_size=page_size)
 
 
-@router.get("/{analysis_id}/result", response_model=AnalysisDetailOut)
-def analysis_result(analysis_id: int, db: Session = Depends(get_db)):
-    return get_analysis(analysis_id, db)
+@router.get("/{analysis_id}", response_model=AnalysisOut)
+def get_analysis(analysis_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> AnalysisOut:
+    return AnalysisOut.model_validate(analysis_service.get_analysis(db, user, analysis_id))
 
+
+@router.get("/{analysis_id}/image")
+def get_image(
+    analysis_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    storage: LocalStorage = Depends(get_storage),
+) -> FileResponse:
+    analysis = analysis_service.get_analysis(db, user, analysis_id)
+    path = storage.resolve(analysis.image_path)
+    if not path.is_file():
+        raise NotFoundError("Không tìm thấy file ảnh")
+    return FileResponse(path, media_type=_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream"), headers=_PRIVATE_HEADERS)
+
+
+@router.get("/{analysis_id}/heatmap")
+def get_heatmap(
+    analysis_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    storage: LocalStorage = Depends(get_storage),
+) -> FileResponse:
+    analysis = analysis_service.get_analysis(db, user, analysis_id)
+    rel = next((d.explanation_path for d in analysis.details if d.explanation_path), None)
+    if rel is None:
+        raise NotFoundError("Lượt phân tích này không có bản đồ giải thích")
+    path = storage.resolve(rel)
+    if not path.is_file():
+        raise NotFoundError("Không tìm thấy file bản đồ giải thích")
+    return FileResponse(path, media_type="image/png", headers=_PRIVATE_HEADERS)
