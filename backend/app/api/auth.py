@@ -1,65 +1,49 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, field_validator
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
-from backend.app.core.deps import get_current_user
-from backend.app.core.security import create_access_token, hash_password, verify_password
-from backend.app.database.session import get_db
+
+from backend.app.api.deps import get_current_user, get_db, get_settings, get_token_payload
+from backend.app.core.config import Settings
+from backend.app.core.security import create_access_token
 from backend.app.models import User
-from backend.app.schemas.common import TokenOut, UserOut
+from backend.app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from backend.app.services import auth_service
 
-router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-class RegisterInput(BaseModel):
-    username: str
-    email: str
-    password: str
-    full_name: str = ""
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, value):
-        value = value.strip().lower()
-        if "@" not in value or "." not in value.rsplit("@", 1)[-1]:
-            raise ValueError("A valid email address is required")
-        return value
+router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-class JsonLoginInput(BaseModel):
-    username: str
-    password: str
+@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def register(body: RegisterRequest, db: Session = Depends(get_db)) -> UserOut:
+    # Đăng ký công khai luôn tạo role "user"; chỉ admin mới nâng quyền (PATCH /api/users/{id}).
+    user = auth_service.register_user(db, body.username, body.email, body.password)
+    return UserOut.model_validate(user)
 
 
-def _authenticate(db, username, password):
-    user = db.query(User).filter(User.username == username).first()
-    if not user or not user.is_active or not verify_password(password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Incorrect username or password")
-    return TokenOut(access_token=create_access_token(user.username), user=user)
-
-
-@router.post("/register", response_model=UserOut, status_code=201)
-def register(payload: RegisterInput, db: Session = Depends(get_db)):
-    if len(payload.password) < 8:
-        raise HTTPException(status_code=422, detail="Password must contain at least 8 characters")
-    if db.query(User).filter((User.username == payload.username) | (User.email == payload.email)).first():
-        raise HTTPException(status_code=409, detail="Username or email already exists")
-    user = User(username=payload.username.strip(), email=payload.email, full_name=payload.full_name.strip(), password_hash=hash_password(payload.password), role="DOCTOR")
-    db.add(user); db.commit(); db.refresh(user)
-    return user
-
-
-@router.post("/login", response_model=TokenOut)
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    return _authenticate(db, form.username, form.password)
-
-
-@router.post("/login-json", response_model=TokenOut)
-def login_json(payload: JsonLoginInput, db: Session = Depends(get_db)):
-    return _authenticate(db, payload.username, payload.password)
+@router.post("/login", response_model=TokenResponse)
+def login(body: LoginRequest, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> TokenResponse:
+    user = auth_service.authenticate(db, body.username, body.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sai tên đăng nhập hoặc mật khẩu",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token, _jti, expires_at = create_access_token(user.id, user.role, settings)
+    return TokenResponse(access_token=token, expires_at=expires_at)
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
-    return user
+def me(user: User = Depends(get_current_user)) -> UserOut:
+    return UserOut.model_validate(user)
 
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    payload: dict = Depends(get_token_payload),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc).replace(tzinfo=None)
+    auth_service.revoke_token(db, payload["jti"], expires_at)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
