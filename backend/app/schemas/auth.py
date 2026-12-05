@@ -12,7 +12,7 @@ class RegisterRequest(BaseModel):
 
     username: str = Field(pattern=USERNAME_PATTERN)
     email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=6, max_length=128)
 
 
 class LoginRequest(BaseModel):
